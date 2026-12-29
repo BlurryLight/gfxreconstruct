@@ -34,6 +34,7 @@ target_sources(gfxrecon_encode
                     ${CMAKE_CURRENT_LIST_DIR}/api_capture_manager.cpp
                     ${CMAKE_CURRENT_LIST_DIR}/capture_manager.h
                     ${CMAKE_CURRENT_LIST_DIR}/capture_manager.cpp
+                    ${CMAKE_CURRENT_LIST_DIR}/ue_capture_bridge.cpp
                     ${CMAKE_CURRENT_LIST_DIR}/capture_settings.h
                     ${CMAKE_CURRENT_LIST_DIR}/capture_settings.cpp
                     ${CMAKE_CURRENT_LIST_DIR}/command_writer.h

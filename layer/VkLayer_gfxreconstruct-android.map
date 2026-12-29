@@ -8,6 +8,10 @@
     vkEnumerateDeviceLayerProperties;
     vkEnumerateDeviceExtensionProperties;
     xrNegotiateLoaderApiLayerInterface;
+    GfxRecon_UE_TriggerCapture;
+    GfxRecon_UE_StopCapture;
+    GfxRecon_UE_GetCaptureState;
+    GfxRecon_UE_GetLastCaptureFile;
   local:
     *;
 };

@@ -56,6 +56,16 @@
 extern char** environ;
 #endif
 
+namespace gfxrecon
+{
+namespace ue_bridge
+{
+bool ConsumeStartTrigger(std::string& out_path, uint32_t& out_num_frames);
+bool ShouldStopCaptureAfterFrame();
+void NotifyCaptureCompleted(const std::string& final_file_path, bool success);
+} // namespace ue_bridge
+} // namespace gfxrecon
+
 GFXRECON_BEGIN_NAMESPACE(gfxrecon)
 GFXRECON_BEGIN_NAMESPACE(encode)
 
@@ -960,10 +970,12 @@ void CommonCaptureManager::CheckContinueCaptureForWriteMode(format::ApiFamilyId 
     }
     else if (IsTrimHotkeyPressed() ||
              ((trim_key_frames_ > 0) && (current_boundary_count >= (trim_key_first_frame_ + trim_key_frames_))) ||
-             RuntimeTriggerDisabled() || ExternalTriggerDisabled())
+             RuntimeTriggerDisabled() || ExternalTriggerDisabled() ||
+             gfxrecon::ue_bridge::ShouldStopCaptureAfterFrame())
     {
         // Stop recording and close file.
         DeactivateTrimming(current_lock);
+        gfxrecon::ue_bridge::NotifyCaptureCompleted(capture_filename_, true);
         GFXRECON_LOG_INFO("Finished recording graphics API capture");
     }
 }
@@ -1014,21 +1026,38 @@ void CommonCaptureManager::CheckStartCaptureForTrackMode(format::ApiFamilyId    
             }
         }
     }
-    else if (IsTrimHotkeyPressed() || RuntimeTriggerEnabled() || ExternalTriggerEnabled())
+    else
     {
-        bool success =
-            CreateCaptureFile(api_family, util::filepath::InsertFilenamePostfix(base_filename_, "_trim_trigger"));
-        if (success)
+        std::string ue_out_path;
+        uint32_t    ue_num_frames = 0;
+        const bool  ue_triggered  = gfxrecon::ue_bridge::ConsumeStartTrigger(ue_out_path, ue_num_frames);
+        if (ue_triggered || IsTrimHotkeyPressed() || RuntimeTriggerEnabled() || ExternalTriggerEnabled())
         {
+            const std::string target_file =
+                (ue_triggered && !ue_out_path.empty())
+                    ? ue_out_path
+                    : util::filepath::InsertFilenamePostfix(base_filename_, "_trim_trigger");
 
-            trim_key_first_frame_ = current_boundary_count;
-            ActivateTrimming(current_lock);
-        }
-        else
-        {
-            GFXRECON_LOG_ERROR("Failed to initialize capture for trim trigger; capture has been disabled");
-            trim_enabled_ = false;
-            capture_mode_ = kModeDisabled;
+            bool success = CreateCaptureFile(api_family, target_file);
+            if (success)
+            {
+                if (ue_triggered && ue_num_frames > 0)
+                {
+                    trim_key_frames_ = ue_num_frames;
+                }
+                trim_key_first_frame_ = current_boundary_count;
+                ActivateTrimming(current_lock);
+            }
+            else
+            {
+                if (ue_triggered)
+                {
+                    gfxrecon::ue_bridge::NotifyCaptureCompleted("", false);
+                }
+                GFXRECON_LOG_ERROR("Failed to initialize capture for trim trigger; capture has been disabled");
+                trim_enabled_ = false;
+                capture_mode_ = kModeDisabled;
+            }
         }
     }
 

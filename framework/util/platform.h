@@ -467,6 +467,38 @@ inline std::string GetEnv(const char* name)
             },
             &env_value);
     }
+
+    // Fallback to process environment variables (allows in-app setenv() without root/adb setprop).
+    if (env_value.empty() && name != nullptr)
+    {
+        const char* ret_value = getenv(name);
+        if (ret_value != nullptr)
+        {
+            env_value = ret_value;
+        }
+        else if (strncmp(name, "debug.gfxrecon.", 15) == 0)
+        {
+            std::string upper_name = "GFXRECON_";
+            for (const char* p = name + 15; *p != '\0'; ++p)
+            {
+                char c = *p;
+                if (c >= 'a' && c <= 'z')
+                {
+                    c = static_cast<char>(c - 'a' + 'A');
+                }
+                else if (c == '.')
+                {
+                    c = '_';
+                }
+                upper_name.push_back(c);
+            }
+            const char* upper_val = getenv(upper_name.c_str());
+            if (upper_val != nullptr)
+            {
+                env_value = upper_val;
+            }
+        }
+    }
 #else
     const char* ret_value = getenv(name);
     if (nullptr != ret_value)
